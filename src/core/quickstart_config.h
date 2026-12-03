@@ -15,6 +15,11 @@ struct QuickStartConfig {
     std::string command;                  // 完整命令行（由启动器生成）
     std::string workingDir;               // 工作目录
     std::vector<std::string> extraArgs;   // 可选：附加 JVM 参数
+    bool checkUpdates = true;             // 启动前是否检查更新
+    std::vector<std::string> updateComponents; // hmcl / flfapi / agent / fabric / launcher
+    std::string hmclVersion;              // 当前 HMCL 版本
+    std::string agentVersion;             // 当前 FLFHMCL Agent 版本
+    std::string flfApiVersion;            // 当前 FLF API 版本
 };
 
 /// 把 JSON 载荷追加到 EXE 末尾；覆盖已有的 FLFQS01 载荷。

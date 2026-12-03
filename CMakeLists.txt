@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(FLFHMCLauncher VERSION 0.3.12 LANGUAGES CXX)
+project(FLFHMCLauncher VERSION 0.3.13 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -141,10 +141,11 @@ target_link_libraries(FLFLauncherCli PRIVATE FLFLauncherCore Qt6::Core)
 if(FLF_BUILD_QUICKSTART)
     add_executable(FLFQuickStart WIN32
         src/quickstart_main.cpp
+        src/quickstart_ui.cpp
         src/core/quickstart_config.cpp
     )
     target_include_directories(FLFQuickStart PRIVATE src)
-    target_link_libraries(FLFQuickStart PRIVATE shell32)
+    target_link_libraries(FLFQuickStart PRIVATE shell32 winhttp)
     if(MSVC)
         target_sources(FLFQuickStart PRIVATE resources/quickstart.rc)
         set_target_properties(FLFQuickStart PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded")

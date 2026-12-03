@@ -1,4 +1,5 @@
 #include "core/quickstart_config.h"
+#include "quickstart_ui.h"
 
 #include <windows.h>
 #include <shellapi.h>
@@ -290,6 +291,55 @@ void openPath(const std::filesystem::path& path, bool selectFile) {
     ShellExecuteW(nullptr, L"open", L"explorer.exe", argument.c_str(), nullptr, SW_SHOWNORMAL);
 }
 
+enum class UpdateDecision {
+    Launch,
+    OpenedLauncher,
+    Cancelled,
+};
+
+bool containsComponent(const flf::QuickStartConfig& config, const std::string& id) {
+    if (config.updateComponents.empty()) {
+        return true;
+    }
+    return std::find(config.updateComponents.begin(), config.updateComponents.end(), id)
+            != config.updateComponents.end();
+}
+
+UpdateDecision checkForUpdates(const flf::QuickStartConfig& config,
+                               const std::wstring& launcherExe) {
+    if (!config.checkUpdates || config.hmclVersion.empty()
+            || !containsComponent(config, "hmcl")) {
+        return UpdateDecision::Launch;
+    }
+    const std::string response = flf::httpGetText(
+            L"hmcl.huangyuhui.net", L"/api/update_link?version=0.0&channel=stable");
+    std::string latest;
+    if (response.empty()
+            || !flf::extractJsonString(response, "version", latest)
+            || latest.empty()
+            || flf::compareVersions(latest, config.hmclVersion) <= 0) {
+        return UpdateDecision::Launch;
+    }
+
+    std::wstring body = L"当前 HMCL: ";
+    body += widen(config.hmclVersion);
+    body += L"\r\n最新 HMCL: ";
+    body += widen(latest);
+    body += L"\r\n\r\n快速启动器只跳过 HMCL 主界面，不跳过更新检查。"
+            L"\r\n可以先打开启动器完成更新，也可以本次跳过、直接使用当前版本启动。";
+    const auto result = flf::showQuickBox(
+            L"FLFHMCL 快速启动器", L"发现 HMCL 更新", body,
+            {{1, L"打开启动器更新"}, {2, L"跳过并启动"}, {0, L"取消"}});
+    if (result == flf::QuickBoxResult::Primary) {
+        ShellExecuteW(nullptr, L"open", launcherExe.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        return UpdateDecision::OpenedLauncher;
+    }
+    if (result == flf::QuickBoxResult::Secondary) {
+        return UpdateDecision::Launch;
+    }
+    return UpdateDecision::Cancelled;
+}
+
 void showLaunchFailure(const flf::QuickStartConfig& config,
                        const std::wstring& commandLine,
                        DWORD exitCode,
@@ -328,17 +378,17 @@ void showLaunchFailure(const flf::QuickStartConfig& config,
     const std::wstring text = details.str();
     copyTextToClipboard(nullptr, text);
     const std::wstring prompt = text
-            + L"\r\n\r\n详情已复制到剪贴板。\r\n选择“是”打开日志，选择“否”打开崩溃报告，选择“取消”关闭。";
-    const int choice = MessageBoxW(nullptr, prompt.c_str(),
-                                   L"FLFQuickStart - 实例启动失败",
-                                   MB_ICONERROR | MB_YESNOCANCEL);
-    if (choice == IDYES) {
+            + L"\r\n\r\n详情已复制到剪贴板。";
+    const auto choice = flf::showQuickBox(
+            L"FLFHMCL 快速启动器", L"实例启动失败", prompt,
+            {{1, L"打开日志"}, {2, L"打开崩溃报告"}, {0, L"关闭"}});
+    if (choice == flf::QuickBoxResult::Primary) {
         if (!log.empty()) {
             openPath(log, true);
         } else {
             openPath(config.launcherRoot, false);
         }
-    } else if (choice == IDNO) {
+    } else if (choice == flf::QuickBoxResult::Secondary) {
         if (!crash.empty()) {
             openPath(crash, true);
         } else {
@@ -356,17 +406,27 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     flf::QuickStartConfig config;
     std::string error;
     if (!flf::loadQuickStartConfig(std::filesystem::path(exePath), config, error)) {
-        MessageBoxW(nullptr, widen(error).c_str(), L"FLFQuickStart", MB_ICONERROR);
+        flf::showQuickBox(L"FLFHMCL 快速启动器", L"快速启动配置无效",
+                          widen(error), {{0, L"关闭"}});
         return 1;
     }
 
     if (config.command.empty()) {
         const std::wstring message = L"快速启动配置缺少 command：\n\n实例: "
                 + widen(config.instance);
-        MessageBoxW(nullptr, message.c_str(), L"FLFQuickStart", MB_ICONERROR);
+        flf::showQuickBox(L"FLFHMCL 快速启动器", L"快速启动配置无效",
+                          message, {{0, L"关闭"}});
         return 1;
     }
 
+    const std::wstring launcherExe = (config.launcherRoot / L"FLFHMCLauncher.exe").wstring();
+    const UpdateDecision update = checkForUpdates(config, launcherExe);
+    if (update == UpdateDecision::OpenedLauncher) {
+        return 0;
+    }
+    if (update == UpdateDecision::Cancelled) {
+        return 1;
+    }
     std::wstring commandLine = refreshMods(config, widen(config.command));
     std::vector<wchar_t> buffer(commandLine.begin(), commandLine.end());
     buffer.push_back(L'\0');

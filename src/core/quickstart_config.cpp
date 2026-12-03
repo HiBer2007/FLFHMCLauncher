@@ -80,7 +80,13 @@ bool extractString(const std::string& json, const std::string& key, std::string&
     for (std::size_t i = quote + 1; i < json.size(); ++i) {
         const char c = json[i];
         if (c == '\\' && i + 1 < json.size()) {
-            result.push_back(json[++i]);
+            switch (json[i + 1]) {
+                case 'n': result.push_back('\n'); break;
+                case 'r': result.push_back('\r'); break;
+                case 't': result.push_back('\t'); break;
+                default: result.push_back(json[i + 1]); break;
+            }
+            ++i;
             continue;
         }
         if (c == '"') {
@@ -90,6 +96,56 @@ bool extractString(const std::string& json, const std::string& key, std::string&
         result.push_back(c);
     }
     return false;
+}
+
+bool extractBool(const std::string& json, const std::string& key, bool& value) {
+    const std::string needle = "\"" + key + "\"";
+    const auto keyPos = json.find(needle);
+    if (keyPos == std::string::npos) return false;
+    const auto colon = json.find(':', keyPos + needle.size());
+    if (colon == std::string::npos) return false;
+    auto begin = json.find_first_not_of(" \t\r\n", colon + 1);
+    if (begin == std::string::npos) return false;
+    if (json.compare(begin, 4, "true") == 0) {
+        value = true;
+        return true;
+    }
+    if (json.compare(begin, 5, "false") == 0) {
+        value = false;
+        return true;
+    }
+    return false;
+}
+
+void extractStringArray(const std::string& json, const std::string& key,
+                        std::vector<std::string>& values) {
+    const std::string needle = "\"" + key + "\"";
+    const auto keyPos = json.find(needle);
+    if (keyPos == std::string::npos) return;
+    const auto colon = json.find(':', keyPos + needle.size());
+    if (colon == std::string::npos) return;
+    const auto open = json.find('[', colon + 1);
+    if (open == std::string::npos) return;
+    const auto close = json.find(']', open + 1);
+    if (close == std::string::npos) return;
+    std::size_t pos = open + 1;
+    while (pos < close) {
+        const auto q1 = json.find('"', pos);
+        if (q1 == std::string::npos || q1 >= close) break;
+        std::string item;
+        for (std::size_t i = q1 + 1; i < close; ++i) {
+            if (json[i] == '\\' && i + 1 < close) {
+                item.push_back(json[++i]);
+                continue;
+            }
+            if (json[i] == '"') {
+                values.push_back(item);
+                pos = i + 1;
+                break;
+            }
+            item.push_back(json[i]);
+        }
+    }
 }
 
 void replaceAll(std::string& value, const std::string& from, const std::string& to) {
@@ -132,6 +188,11 @@ bool parseConfig(const std::string& json, const std::filesystem::path& exePath,
     extractString(json, "java", out.java);
     extractString(json, "command", out.command);
     extractString(json, "workingDir", out.workingDir);
+    extractBool(json, "checkUpdates", out.checkUpdates);
+    extractStringArray(json, "updateComponents", out.updateComponents);
+    extractString(json, "hmclVersion", out.hmclVersion);
+    extractString(json, "agentVersion", out.agentVersion);
+    extractString(json, "flfApiVersion", out.flfApiVersion);
     std::string mods;
     if (extractString(json, "modsDir", mods) && !mods.empty()) {
         out.modsDir = pathFromUtf8(mods);

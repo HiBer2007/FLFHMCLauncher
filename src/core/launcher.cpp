@@ -501,6 +501,9 @@ bool writeQuickStart(const Instance& instance, const fs::path& targetExe,
         {"workingDir", pathUtf8(plan.workingDir)},
         {"checkUpdates", options.checkUpdates},
         {"updateComponents", options.updateComponents},
+        {"hmclVersion", instance.hmclVersion},
+        {"agentVersion", instance.agentVersion},
+        {"flfApiVersion", instance.flfApiVersion},
     };
     std::string embedError;
     if (!appendQuickStartConfig(targetExe, json.dump(2), embedError)) {
