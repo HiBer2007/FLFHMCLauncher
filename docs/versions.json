@@ -10,6 +10,14 @@
       "locales": ["zh", "en"]
     },
     {
+      "id": "0.3.12",
+      "label": "FLFHMCLauncher 0.3.12",
+      "status": "archived",
+      "ref": "docs-0.3.12",
+      "docsPath": "docs",
+      "locales": ["zh", "en"]
+    },
+    {
       "id": "0.3.11",
       "label": "FLFHMCLauncher 0.3.11",
       "status": "archived",
